@@ -1,4 +1,5 @@
 import "server-only";
+import { retryRead } from "@/lib/http/retry-read";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const organization = /^[A-Za-z0-9_-]{1,128}$/;
@@ -23,10 +24,10 @@ export async function verifyBrevoAccountBinding(tenantId: string, options: Optio
     || tenantId.toLowerCase() !== accountTenantId.toLowerCase()) return { status: "tenant_mismatch" } as const;
   if (!organization.test(expectedOrganizationId) || !apiKey) return { status: "binding_unconfigured" } as const;
   try {
-    const response = await (options.transport ?? fetch)("https://api.brevo.com/v3/account", {
+    const response = await retryRead("https://api.brevo.com/v3/account", {
       method: "GET", headers: { "api-key": apiKey, accept: "application/json" },
       redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
-    });
+    }, options.transport ?? fetch);
     if (response.status !== 200) {
       await response.body?.cancel();
       return { status: "account_unverified" } as const;

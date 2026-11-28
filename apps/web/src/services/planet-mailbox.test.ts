@@ -10,7 +10,7 @@ vi.mock("imapflow", () => ({ ImapFlow: class {
   connect = m.connect; mailboxOpen = m.open; search = m.search; fetch = m.fetchHeaders;
   fetchOne = m.fetchBody; logout = m.logout;
 } }));
-import { syncMailbox } from "./planet-mailbox";
+import { syncMailbox, probeMailbox } from "./planet-mailbox";
 beforeEach(() => {
   vi.resetAllMocks();
   m.rpc.mockImplementation(async (name: string) => name === "get_vault_secret_value"
@@ -48,4 +48,12 @@ describe("mailbox backfill batching", () => {
     expect(JSON.parse(persisted.p_value).cursor).toBe(0);
     expect(m.process).not.toHaveBeenCalled();
   });
+});
+
+it("probes the mailbox without importing replies, sending alerts or updating state", async () => {
+  await expect(probeMailbox("tenant")).resolves.toEqual({ connected: true });
+  expect(m.open).toHaveBeenCalledWith("INBOX", { readOnly: true });
+  expect(m.process).not.toHaveBeenCalled();
+  expect(m.from).not.toHaveBeenCalled();
+  expect(m.rpc.mock.calls.every(([name]) => name === "get_vault_secret_value")).toBe(true);
 });

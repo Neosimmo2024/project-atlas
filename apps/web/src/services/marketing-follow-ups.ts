@@ -1,3 +1,4 @@
+import { retryRead } from "@/lib/http/retry-read";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMarketingSnapshot, marketingSnapshotSchema } from "@/features/recruitment-email/marketing-follow-ups";
@@ -7,7 +8,7 @@ const sender = "renato.ponzio@neos-immo.com";
 async function readBrevo(path: string) {
   const key = process.env.BREVO_API_KEY;
   if (!key) throw new Error("BREVO_CONFIGURATION_MISSING");
-  const response = await fetch(`https://api.brevo.com/v3/${path}`, { headers: { "api-key": key, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
+  const response = await retryRead(`https://api.brevo.com/v3/${path}`, { headers: { "api-key": key, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`BREVO_FOLLOW_UP_READ_${response.status}`);
   return response.json();
 }

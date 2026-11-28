@@ -1,10 +1,11 @@
+import { retryRead } from "@/lib/http/retry-read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LOCAL_CAMPAIGN_KEY, LOCAL_SENDER } from "@/features/recruitment-email/local-campaign";
 
 async function calendly(path: string) {
   const token = process.env.CALENDLY_PERSONAL_ACCESS_TOKEN?.trim();
   if (!token) throw new Error("Calendly recruitment guard is not configured.");
-  const response = await fetch(`https://api.calendly.com${path}`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
+  const response = await retryRead(`https://api.calendly.com${path}`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Calendly recruitment guard unavailable.");
   return await response.json();
 }
