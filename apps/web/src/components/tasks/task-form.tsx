@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { atlasDateTimeInputToIso, toAtlasDateTimeInput } from "@/lib/date-time";
 import { TASK_PRIORITY_OPTIONS, TASK_STATUS_OPTIONS } from "@/features/tasks/options";
 import { projectMatchesTaskContext } from "@/features/tasks/project-options";
 import { RELATIONSHIP_PIPELINE_STAGE_LABELS, RELATIONSHIP_TYPE_LABELS } from "@/features/relationships/options";
@@ -28,13 +29,6 @@ function valueOrEmpty(value: string | number | Record<string, unknown> | null | 
   return value ?? "";
 }
 
-function toDateTimeLocal(value: string | null | undefined) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().slice(0, 16);
-}
-
 function defaultValue(task: Task | undefined, defaults: TaskFormProps["defaults"], key: keyof NonNullable<TaskFormProps["defaults"]>) {
   return task?.[key] ?? defaults?.[key] ?? "";
 }
@@ -45,7 +39,7 @@ function relationshipLabel(relationship: TaskRelationshipOption) {
   return `${type} - ${stage}`;
 }
 
-function formToPayload(form: HTMLFormElement) {
+function formToPayload(form: HTMLFormElement, originalDueAt?: string | null) {
   const data = new FormData(form);
   const sourceType = String(data.get("source_type") ?? "") as TaskSourceType | "";
   return {
@@ -53,7 +47,7 @@ function formToPayload(form: HTMLFormElement) {
     description: String(data.get("description") ?? ""),
     status: String(data.get("status") ?? "todo"),
     priority: String(data.get("priority") ?? "normal"),
-    due_at: String(data.get("due_at") ?? ""),
+    due_at: atlasDateTimeInputToIso(String(data.get("due_at") ?? ""), originalDueAt),
     assigned_to: String(data.get("assigned_to") ?? ""),
     person_id: String(data.get("person_id") ?? ""),
     organization_id: String(data.get("organization_id") ?? ""),
@@ -94,12 +88,12 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
 
   const filteredProjectOptions = useMemo(() => {
     const hasContext = Boolean(personId || organizationId || relationshipId);
-    if (!hasContext) return [];
+    if (!hasContext) return projectOptions.filter(project => project.id === projectId);
     const relationshipsById = new Map(relationshipOptions.map((relationship) => [relationship.id, relationship]));
     return projectOptions.filter((project) =>
-      projectMatchesTaskContext(project, relationshipsById, { personId, organizationId, relationshipId })
+      project.id === projectId || projectMatchesTaskContext(project, relationshipsById, { personId, organizationId, relationshipId })
     );
-  }, [organizationId, personId, projectOptions, relationshipId, relationshipOptions]);
+  }, [organizationId, personId, projectId, projectOptions, relationshipId, relationshipOptions]);
 
   const selectedProjectAvailable = !projectId || filteredProjectOptions.some((project) => project.id === projectId);
   const projectHelp = personId || organizationId || relationshipId
@@ -131,7 +125,7 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
       const response = await fetch(endpoint, {
         method: mode === "create" ? "POST" : "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(formToPayload(event.currentTarget))
+        body: JSON.stringify(formToPayload(event.currentTarget, task?.due_at ?? defaults?.due_at))
       });
       const result = await readResponseBody(response);
 
@@ -170,7 +164,7 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
           </select>
           <FieldError name="priority" />
         </label>
-        <label>Échéance<Input name="due_at" type="datetime-local" defaultValue={toDateTimeLocal(task?.due_at)} /><FieldError name="due_at" /></label>
+        <label>Échéance<Input name="due_at" type="datetime-local" aria-describedby="task-due-at-help" defaultValue={toAtlasDateTimeInput(task?.due_at ?? defaults?.due_at)} /><span id="task-due-at-help" className="field-help">Heure de Paris (été/hiver).</span><FieldError name="due_at" /></label>
       </div>
       <input type="hidden" name="assigned_to" value={valueOrEmpty(task?.assigned_to) as string} />
 
@@ -184,6 +178,7 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
             setProjectId("");
           }}>
             <option value="">Aucune personne</option>
+            {personId && !peopleOptions.some(option => option.id === personId) ? <option value={personId}>Personne associée (hors liste)</option> : null}
             {peopleOptions.map((person) => <option key={person.id} value={person.id}>{person.display_name}</option>)}
           </select>
           <FieldError name="person_id" />
@@ -195,6 +190,7 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
             setProjectId("");
           }}>
             <option value="">Aucune organisation</option>
+            {organizationId && !organizationOptions.some(option => option.id === organizationId) ? <option value={organizationId}>Organisation associée (hors liste)</option> : null}
             {organizationOptions.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
           </select>
           <FieldError name="organization_id" />
@@ -206,6 +202,7 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
             setProjectId("");
           }}>
             <option value="">Aucune relation</option>
+            {relationshipId && !relationshipOptions.some(option => option.id === relationshipId) ? <option value={relationshipId}>Relation associée (hors liste)</option> : null}
             {relationshipOptions.map((relationship) => <option key={relationship.id} value={relationship.id}>{relationshipLabel(relationship)}</option>)}
           </select>
           <FieldError name="relationship_id" />
@@ -214,14 +211,16 @@ export function TaskForm({ mode, task, defaults, peopleOptions, organizationOpti
           Échange
           <select className="input" name="interaction_id" defaultValue={defaultValue(task, defaults, "interaction_id")}>
             <option value="">Aucun échange</option>
+            {defaultValue(task, defaults, "interaction_id") && !interactionOptions.some(option => option.id === defaultValue(task, defaults, "interaction_id")) ? <option value={String(defaultValue(task, defaults, "interaction_id"))}>Échange associé (hors liste)</option> : null}
             {interactionOptions.map((interaction) => <option key={interaction.id} value={interaction.id}>{interaction.title}</option>)}
           </select>
           <FieldError name="interaction_id" />
         </label>
         <label>
           {mode === "edit" ? "Modifier le projet associé" : "Projet"}
-          <select className="input" name="project_id" value={selectedProjectAvailable ? projectId : ""} onChange={(event) => setProjectId(event.target.value)}>
+          <select className="input" name="project_id" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
             <option value="">Aucun projet</option>
+            {!selectedProjectAvailable ? <option value={projectId}>Projet associé (hors liste)</option> : null}
             {filteredProjectOptions.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
           <span className="field-help">{projectHelp}</span>
