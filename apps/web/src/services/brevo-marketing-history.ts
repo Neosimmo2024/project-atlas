@@ -1,3 +1,4 @@
+import { retryRead } from "@/lib/http/retry-read";
 import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
@@ -9,7 +10,7 @@ export async function syncMarketingHistory(tenantId: string, index: Map<string, 
   const db = createSupabaseServiceRoleClient();
   const read = async (path: string) => {
     for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`https://api.brevo.com/v3/${path}`, { headers: { "api-key": apiKey, accept: "application/json" },
+    const response = await retryRead(`https://api.brevo.com/v3/${path}`, { headers: { "api-key": apiKey, accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
     if (response.status === 429 && attempt < 3) {
       const seconds = Number(response.headers.get("retry-after"));

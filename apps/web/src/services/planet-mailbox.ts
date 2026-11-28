@@ -1,3 +1,5 @@
+import { logServerError } from "@/lib/security/logger";
+import { operationError } from "@/lib/security/operation-error";
 import "server-only";
 import { dispatchReplySmsAlerts } from "./reply-sms-alerts";
 import { syncBrevoOutboundHistory } from "./brevo-outbound-history";
@@ -153,7 +155,8 @@ export async function syncMailbox(tenantId: string) {
       validity, lastSync: new Date().toISOString(), lastError: null,
       processed: (latest.processed ?? 0) + processed, remaining: (found || []).filter(uid => uid > cursor).length });
     return { scanned, processed, stopped, remaining: (found || []).filter(uid => uid > cursor).length };
-  } catch {
+  } catch (error) {
+    logServerError("Mailbox synchronization failed", operationError(error));
     const latest = await configuration(tenantId);
     if (latest?.password === config.password) await save(tenantId, { ...latest, lastError: "Synchronisation indisponible : vérifiez la connexion." });
     throw new Error("Synchronisation indisponible : vérifiez la connexion.");
@@ -172,4 +175,16 @@ export async function syncConfiguredMailboxes() {
     if ("paused" in result && tenant.id === "8e27b0ff-3f1a-41fa-8390-628c718723a2") throw new Error("MAILBOX_PAUSED");
     if ("remaining" in result && result.remaining) throw new Error("MAILBOX_BACKLOG_PENDING");
   }
+}
+
+/** Read-only connection check: no cursor changes, message imports or SMS dispatch. */
+export async function probeMailbox(tenantId: string) {
+  const config = await configuration(tenantId);
+  if (!config?.enabled) throw new Error("MAILBOX_PAUSED");
+  const imap = client(config.password);
+  try {
+    await imap.connect();
+    await imap.mailboxOpen("INBOX", { readOnly: true });
+    return { connected: true };
+  } finally { await imap.logout().catch(() => undefined); }
 }

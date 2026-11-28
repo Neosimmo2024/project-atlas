@@ -1,3 +1,4 @@
+import { retryRead } from "@/lib/http/retry-read";
 import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
@@ -28,7 +29,7 @@ export async function syncBrevoOutboundHistory(tenantId: string) {
   for (let offset = 0; ; offset += 500) {
     const records = await db.from("recruitment_email_sequences")
       .select("id,person_id,email,recruitment_email_sequence_steps(id,status,provider_message_id)")
-      .eq("tenant_id", tenantId).eq("campaign_snapshot->>key", "saint-maur-local-20261016")
+      .eq("tenant_id", tenantId).in("campaign_snapshot->>key", ["saint-maur-local-20261016", "bordeaux-marketing-20261023", "lyon-development"])
       .order("id").range(offset, offset + 499);
     if (records.error) throw new Error("BREVO_HISTORY_LOCAL_SENDS_FAILED");
     for (const sequence of records.data ?? []) {
@@ -42,7 +43,7 @@ export async function syncBrevoOutboundHistory(tenantId: string) {
   }
   let imported = 0, unmatched = 0;
   for (let offset = 0; ; offset += 1000) {
-    const response = await fetch(`https://api.brevo.com/v3/smtp/statistics/events?days=90&event=delivered&limit=1000&offset=${offset}&sort=desc`, {
+    const response = await retryRead(`https://api.brevo.com/v3/smtp/statistics/events?days=90&event=delivered&limit=1000&offset=${offset}&sort=desc`, {
       headers: { "api-key": apiKey!, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error("BREVO_HISTORY_REPORT_FAILED");
     const report = await response.json() as { events?: Record<string, unknown>[] };
