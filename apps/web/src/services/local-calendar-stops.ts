@@ -2,16 +2,20 @@ import { retryRead } from "@/lib/http/retry-read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LOCAL_CAMPAIGN_KEY, LOCAL_SENDER } from "@/features/recruitment-email/local-campaign";
 
+function calendarError(message: string, code: string) {
+  return Object.assign(new Error(message), { code });
+}
+
 async function calendly(path: string) {
   const token = process.env.CALENDLY_PERSONAL_ACCESS_TOKEN?.trim();
-  if (!token) throw new Error("Calendly recruitment guard is not configured.");
+  if (!token) throw calendarError("Calendly recruitment guard is not configured.", "CALENDLY_NOT_CONFIGURED");
   const response = await retryRead(`https://api.calendly.com${path}`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("Calendly recruitment guard unavailable.");
+  if (!response.ok) throw calendarError("Calendly recruitment guard unavailable.", `CALENDLY_HTTP_${response.status}`);
   return await response.json();
 }
 function resourcePath(uri: string, kind: string) {
   const match = uri?.match(new RegExp(`^https://api\\.calendly\\.com/${kind}/([A-Za-z0-9_-]+)$`));
-  if (!match) throw new Error("Invalid Calendly resource.");
+  if (!match) throw calendarError("Invalid Calendly resource.", "CALENDLY_INVALID_RESOURCE");
   return `/${kind}/${match[1]}`;
 }
 async function collection(path: string, query: Record<string,string>) {
@@ -20,22 +24,22 @@ async function collection(path: string, query: Record<string,string>) {
   for (let i=0;i<50;i++) {
     const params=new URLSearchParams({ ...query, count: "100", ...(page ? { page_token: page } : {}) });
     const data=await calendly(`${path}?${params}`);
-    if (!Array.isArray(data.collection) || !data.pagination) throw new Error("Invalid Calendly collection.");
+    if (!Array.isArray(data.collection) || !data.pagination) throw calendarError("Invalid Calendly collection.", "CALENDLY_INVALID_COLLECTION");
     rows.push(...data.collection);
     const next=data.pagination.next_page_token;
     if (next===null || next===undefined || next==="") return rows;
-    if (typeof next!=="string" || seen.has(next)) throw new Error("Invalid Calendly pagination.");
+    if (typeof next!=="string" || seen.has(next)) throw calendarError("Invalid Calendly pagination.", "CALENDLY_INVALID_PAGINATION");
     seen.add(next); page=next;
   }
-  throw new Error("Calendly pagination limit exceeded.");
+  throw calendarError("Calendly pagination limit exceeded.", "CALENDLY_PAGINATION_LIMIT");
 }
 export async function getLocalBookedEmails() {
   const me=(await calendly("/users/me")).resource;
-  if (me?.email?.toLowerCase()!==LOCAL_SENDER) throw new Error("Calendly recruitment account mismatch.");
+  if (me?.email?.toLowerCase()!==LOCAL_SENDER) throw calendarError("Calendly recruitment account mismatch.", "CALENDLY_ACCOUNT_MISMATCH");
   resourcePath(me.uri,"users");
   const types=await collection("/event_types",{ user: me.uri });
   const targets=types.filter(type=>type.scheduling_url==="https://calendly.com/renato-ponzio/30min");
-  if (targets.length!==1) throw new Error("Calendly recruitment event is ambiguous.");
+  if (targets.length!==1) throw calendarError("Calendly recruitment event is ambiguous.", "CALENDLY_EVENT_AMBIGUOUS");
   resourcePath(targets[0].uri,"event_types");
   const events=await collection("/scheduled_events",{ user: me.uri });
   const emails=new Set<string>();
@@ -43,7 +47,7 @@ export async function getLocalBookedEmails() {
     if (event.event_type!==targets[0].uri) continue;
     for (const invitee of await collection(`${resourcePath(event.uri,"scheduled_events")}/invitees`,{})) {
       const email=invitee.email?.trim().toLowerCase();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Calendly booking email cannot be verified.");
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw calendarError("Calendly booking email cannot be verified.", "CALENDLY_INVALID_EMAIL");
       // A previous booking remains a stop, including cancelled/rescheduled appointments.
       emails.add(email);
     }
