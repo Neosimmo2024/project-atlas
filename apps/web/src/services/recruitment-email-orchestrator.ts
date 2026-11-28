@@ -351,6 +351,9 @@ async function processDueSteps(limit = 25, calendarVerified = true) {
 
 export async function runRecruitmentEmailOrchestration(input?: { prepareLimit?: number; claimLimit?: number; prepareBatchSize?: number }) {
   const calendar = await syncLocalCalendarStops(createSupabaseServiceRoleClient());
+  // A provider outage must leave queued work untouched for the next cron run.
+  // Claiming first would consume attempts and turn a temporary guard failure into a permanent error.
+  if (!calendar.verified) return { calendarVerified: false, scheduled: 0, stopped: calendar.stopped, claimed: 0, skipped: 0, sent: 0, errors: 1 } satisfies RecruitmentOrchestrationSummary;
   const processed = await processDueSteps(input?.claimLimit ?? 25, calendar.verified);
   const prepared = await prepareFollowUps(input?.prepareLimit ?? 100, input?.prepareBatchSize);
   return {

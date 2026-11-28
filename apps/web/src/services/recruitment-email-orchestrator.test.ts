@@ -155,10 +155,12 @@ describe("Saint-Maur scheduled initial and pinned follow-ups", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("complete_local_recruitment_initial", { p_step_id: "step", p_success: true, p_provider_message_id: "initial", p_error: null });
     expect(mocks.send).not.toHaveBeenCalled();
   });
-  it("blocks local sends when the calendar guard is unavailable", async () => {
+  it("leaves queued work untouched when the calendar guard is unavailable", async () => {
     vi.resetAllMocks(); localSetup(0); mocks.calendar.mockResolvedValue({ stopped: 0, verified: false });
     expect(await runRecruitmentEmailOrchestration()).toMatchObject({ sent: 0, errors: 1 });
     expect(mocks.initial).not.toHaveBeenCalled(); expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
   });
   it("does not send an initial step stopped after a reply", async () => {
     vi.resetAllMocks(); localSetup(0,{},true);
