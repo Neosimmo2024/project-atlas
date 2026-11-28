@@ -22,7 +22,7 @@ export function ProjectNextAction({ detail, task }: { detail: ProjectDetail; tas
       <h2>Prochaine action</h2>
       {action ? (
         <>
-          <p><strong>{action.title}</strong><br />Échéance : {formatDateTime(action.dueAt)} - Priorité : {TASK_PRIORITY_LABELS[action.priority] ?? action.priority} - Motif : {reasonLabels[action.reason]}</p>
+          <p><strong>{action.title}</strong><br />Échéance (heure de Paris) : {formatDateTime(action.dueAt)} - Priorité : {TASK_PRIORITY_LABELS[action.priority] ?? action.priority} - Motif : {reasonLabels[action.reason]}</p>
           <div className="actions">
             <Link className="button subtle-button" href={`/tasks/${action.taskId}`}>Ouvrir la tâche</Link>
             {task ? <TaskStatusButton task={task} nextStatus="completed">Terminer</TaskStatusButton> : null}

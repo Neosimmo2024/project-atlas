@@ -1,3 +1,4 @@
+import { formatAtlasDate } from "@/lib/date-time";
 import { PROJECT_STAGE_LABELS, PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from "@/features/projects/options";
 import type { Project, ProjectStage, ProjectStatus, ProjectType } from "@/types/domain";
 
@@ -8,7 +9,7 @@ export function formatDate(value: string | null) {
 
 export function formatDateTime(value: string | null) {
   if (!value) return "-";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return formatAtlasDate(value) ?? "-";
 }
 
 export function formatMoney(value: string | null, currency: string) {

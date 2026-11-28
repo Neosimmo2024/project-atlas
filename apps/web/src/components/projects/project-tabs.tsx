@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { InteractionCard } from "@/components/interactions/interaction-card";
+import { TaskDescription } from "@/components/tasks/task-description";
 import { TaskCard } from "@/components/tasks/task-card";
 import { TimelineFilters, normalizeTimelineCategory } from "@/components/timeline/timeline-filters";
 import { TimelineList } from "@/components/timeline/timeline-list";
@@ -48,6 +49,7 @@ export function ProjectTabs({ detail, tasks, interactions, chronology, tab, time
 
       {current === "overview" ? (
         <div className="stack">
+          {project.short_description ? <section className="stack"><h2>Point sur le projet</h2><TaskDescription text={project.short_description} /></section> : null}
           <div className="grid">
             <section className="stack">
               <h2>Informations du Projet</h2>

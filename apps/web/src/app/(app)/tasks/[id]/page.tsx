@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { includeSelectedOption } from "@/features/tasks/display";
+import { TaskDescription } from "@/components/tasks/task-description";
+import { formatAtlasDate } from "@/lib/date-time";
 import { notFound } from "next/navigation";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { SafeBackLink } from "@/components/navigation/safe-back-link";
@@ -24,7 +27,7 @@ type TaskDetailPageProps = {
 
 function formatDate(value: string | null) {
   if (!value) return "-";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return formatAtlasDate(value) ?? "-";
 }
 
 function valueOf(params: Record<string, string | string[] | undefined>, key: string) {
@@ -66,7 +69,7 @@ export default async function TaskDetailPage({ params, searchParams }: TaskDetai
           <h2>Statut</h2>
           <p><strong>Statut</strong><br />{TASK_STATUS_LABELS[task.status]}</p>
           <p><strong>Priorité</strong><br />{TASK_PRIORITY_LABELS[task.priority]}</p>
-          <p><strong>Échéance</strong><br />{formatDate(task.due_at)}</p>
+          <p><strong>Échéance (heure de Paris)</strong><br />{formatDate(task.due_at)}</p>
           <p><strong>Terminée le</strong><br />{formatDate(task.completed_at)}</p>
         </section>
         <section className="card stack">
@@ -86,7 +89,7 @@ export default async function TaskDetailPage({ params, searchParams }: TaskDetai
 
       <section className="card stack">
         <h2>Description</h2>
-        <p>{task.description ?? "Aucune description."}</p>
+        <TaskDescription text={task.description} />
         <p><strong>Raison</strong><br />{task.reason ?? "-"}</p>
       </section>
 
@@ -102,11 +105,11 @@ export default async function TaskDetailPage({ params, searchParams }: TaskDetai
         <TaskForm
           mode="edit"
           task={task}
-          peopleOptions={peopleOptions}
-          organizationOptions={organizationOptions}
-          relationshipOptions={relationshipOptions}
-          interactionOptions={interactionOptions}
-          projectOptions={projectOptions}
+          peopleOptions={includeSelectedOption(peopleOptions, person)}
+          organizationOptions={includeSelectedOption(organizationOptions, organization)}
+          relationshipOptions={includeSelectedOption(relationshipOptions, relationship)}
+          interactionOptions={includeSelectedOption(interactionOptions, interaction)}
+          projectOptions={includeSelectedOption(projectOptions, project)}
         />
       </section>
 
