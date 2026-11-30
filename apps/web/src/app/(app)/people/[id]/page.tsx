@@ -1,3 +1,4 @@
+import { PersonReplies } from "@/components/mailbox/person-replies";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeletePersonButton } from "@/components/people/delete-person-button";
@@ -97,6 +98,8 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
           <p><strong>Dernière modification de la fiche</strong><br />{formatDate(person.updated_at)}</p>
         </section>
       </div>
+
+      <PersonReplies context={context} personId={person.id} />
 
       <RecruitmentEmailSequenceCard
         personId={person.id}

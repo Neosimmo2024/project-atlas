@@ -119,4 +119,33 @@ describeIntegration("tasks RLS integration", () => {
     expect(data ?? []).toHaveLength(0);
     expect(error).not.toBeNull();
   });
+  it("protects mailbox evidence and serializes concurrent reply claims", async () => {
+    const key = process.env.QA_SUPABASE_SERVICE_ROLE_KEY;
+    if (!key) throw new Error("Service-role fixture required for mailbox RLS test");
+    const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const metadata = { source: "recruitment_candidate_reply", reply_status: "draft", reply_revision: 0 };
+    const forged = await tenantA.from("tasks").insert({ tenant_id: tenantAId, title: `${marker} forged reply`, metadata });
+    expect(forged.error).not.toBeNull();
+    const inserted = await service.from("tasks").insert({ tenant_id: tenantAId, title: `${marker} protected reply`, metadata }).select("id").single();
+    expect(inserted.error).toBeNull();
+    const id = inserted.data!.id;
+    try {
+      const reset = await tenantA.from("tasks").update({ metadata: { ...metadata, reply_status: "sent" } }).eq("id", id);
+      expect(reset.error).not.toBeNull();
+      const edit = await tenantA.from("tasks").update({ title: `${marker} renamed reply` }).eq("id", id);
+      expect(edit.error).toBeNull();
+      const foreign = await tenantB.from("tasks").select("id").eq("id", id);
+      expect(foreign.data).toHaveLength(0);
+      const claim = () => service.from("tasks").update({ metadata: { ...metadata, reply_status: "sending", reply_revision: 1 } })
+        .eq("id", id).eq("metadata", JSON.stringify(metadata)).select("id");
+      const claims = await Promise.all([claim(), claim()]);
+      expect(claims.every(c => !c.error)).toBe(true);
+      expect(claims.reduce((n, c) => n + (c.data?.length ?? 0), 0)).toBe(1);
+      const fakeJournal = await tenantA.from("timeline_events").insert({ tenant_id: tenantAId, task_id: id,
+        event_type: "recruitment_email_sent", title: "Forged", source_type: "task", source_id: id,
+        idempotency_key: `${marker}:forged`, metadata: { source: "atlas_direct_reply" } });
+      expect(fakeJournal.error).not.toBeNull();
+    } finally { await service.from("tasks").delete().eq("id", id); }
+  });
+
 });

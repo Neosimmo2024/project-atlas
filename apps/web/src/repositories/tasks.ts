@@ -285,7 +285,9 @@ export async function updateTask(context: TenantContext, taskId: string, input: 
 
   const { data, error } = await supabase
     .from("tasks")
-    .update(taskPayload(input))
+    .update(previous?.metadata?.source === "recruitment_candidate_reply"
+      ? Object.fromEntries(Object.entries(taskPayload(input)).filter(([key]) => !["metadata", "person_id", "project_id", "interaction_id", "relationship_id", "organization_id", "source_type", "source_id"].includes(key)))
+      : taskPayload(input))
     .eq("tenant_id", context.tenantId)
     .eq("id", taskId)
     .is("deleted_at", null)

@@ -1,3 +1,5 @@
+import { DirectReply } from "@/components/mailbox/direct-reply";
+import { canReply, REPLY_SOURCE } from "@/features/mailbox/direct-reply";
 import Link from "next/link";
 import { includeSelectedOption } from "@/features/tasks/display";
 import { TaskDescription } from "@/components/tasks/task-description";
@@ -92,6 +94,8 @@ export default async function TaskDetailPage({ params, searchParams }: TaskDetai
         <TaskDescription text={task.description} />
         <p><strong>Raison</strong><br />{task.reason ?? "-"}</p>
       </section>
+
+      {canReply(context) && task.metadata?.source === REPLY_SOURCE ? <DirectReply taskId={task.id} /> : null}
 
       <section className="card stack">
         <h2>Actions rapides</h2>

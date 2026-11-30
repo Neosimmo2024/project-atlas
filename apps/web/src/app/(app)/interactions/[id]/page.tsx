@@ -1,3 +1,4 @@
+import { PersonReplies } from "@/components/mailbox/person-replies";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteInteractionButton } from "@/components/interactions/delete-interaction-button";
@@ -86,6 +87,8 @@ export default async function InteractionDetailPage({ params, searchParams }: In
           <p><strong>Modifié le</strong><br />{formatDate(interaction.updated_at)}</p>
         </section>
       </div>
+
+      {person ? <PersonReplies context={context} personId={person.id} interactionId={interaction.id} /> : null}
 
       <section className="card stack">
         <h2>Résumé</h2>
