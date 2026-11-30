@@ -95,7 +95,7 @@ export default async function TaskDetailPage({ params, searchParams }: TaskDetai
         <p><strong>Raison</strong><br />{task.reason ?? "-"}</p>
       </section>
 
-      {canReply(context) && task.metadata?.source === REPLY_SOURCE ? <DirectReply taskId={task.id} /> : null}
+      {canReply(context) && task.metadata?.source === REPLY_SOURCE ? <DirectReply taskId={task.id} automaticState={typeof task.metadata?.reply_auto_state === "string" ? task.metadata.reply_auto_state : null} /> : null}
 
       <section className="card stack">
         <h2>Actions rapides</h2>
