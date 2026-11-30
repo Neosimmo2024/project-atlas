@@ -5,7 +5,7 @@ import { directReplyPreviewFragment, REPLY_MAX_LENGTH, REPLY_STATUS_LABELS } fro
 import { formatAtlasDate } from "@/lib/date-time";
 type Detail = { to: string; subject: string; sender: string; body: string; revision: number; status: string; blocked: boolean; sentAt: string | null; provider: string; verifyCampaign: boolean; campaignName: string | null };
 type Preview = { html: string; to: string; subject: string; sender: string; hash: string };
-export function DirectReply({ taskId }: { taskId: string }) {
+export function DirectReply({ taskId, automaticState }: { taskId: string; automaticState?: string | null }) {
   const router = useRouter();
   const id = useId();
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -64,6 +64,10 @@ export function DirectReply({ taskId }: { taskId: string }) {
   const locked = busy || uncertain || detail?.status !== "draft";
   return <section className="card stack" id="repondre">
     <h2>Répondre par e-mail</h2>
+    {automaticState === "ready" && <p>Un brouillon a été préparé automatiquement à partir du message reçu. Relisez-le et adaptez-le avant l’envoi. Aucun mail ne part sans votre validation.</p>}
+    {automaticState === "preserved" && <p>Votre brouillon existant a été conservé.</p>}
+    {automaticState === "excluded" && <p>Ce message a été exclu de la préparation automatique. Vérifiez la demande reçue avant toute réponse.</p>}
+    {automaticState === "review_required" && <p>Ce message nécessite votre lecture : aucune réponse automatique n’a été proposée.</p>}
     {!opened ? <button className="button" onClick={() => void open()} disabled={busy}>{busy ? "Chargement…" : "Répondre depuis Atlas"}</button> : detail && <>
       <p><strong>De :</strong> {detail.sender}<br /><strong>À :</strong> {detail.to}<br /><strong>Objet :</strong> {detail.subject}</p>
       <p><strong>État :</strong> {REPLY_STATUS_LABELS[detail.status] ?? "État à vérifier"}{detail.sentAt ? ` — ${formatAtlasDate(detail.sentAt)}` : ""}</p>
