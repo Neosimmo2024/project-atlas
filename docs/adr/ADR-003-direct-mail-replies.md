@@ -1,0 +1,15 @@
+# Réponses manuelles aux e-mails — 30 novembre 2026
+
+L'interface principale et le moteur de messagerie sont deux déploiements distincts. Le nouveau bouton appelle une route de même origine (contrôle de session, rôle, tenant et Origin). Quand l'interface ne possède pas de clé de service, la requête est relayée vers un déploiement **immuable** du moteur via `ATLAS_REPLY_SERVICE_URL`. Le moteur valide le jeton utilisateur auprès de Supabase puis vérifie son appartenance active et son rôle. L'URL est limitée au projet de messagerie NEOS sur Vercel ; aucun mot de passe ni clé de service n'est copié vers l'interface.
+
+L'envoi manuel utilise SMTP PlanetHoster TLS port 465, avec la boîte NEOS déjà configurée dans Vault. Ce choix préserve `In-Reply-To` et `References` ; l'API transactionnelle Brevo documente des limitations sur les en-têtes standards. Les campagnes restent inchangées. Le worker d'import existant reconnaît `reply_provider_message_id` et rattache les réponses suivantes au fil.
+
+Le destinataire provient du journal entrant, recoupé avec la séquence ou le journal sortant d'origine. Seuls les propriétaires et administrateurs NEOS peuvent répondre. Opposition, archive, refus, tâche annulée ou séquence encore active bloquent l'envoi. Aucune séquence n'est réactivée. Le brouillon et son numéro de révision sont conservés dans la tâche. L'aperçu est lié au destinataire, fil, contenu, signature et révision par empreinte. Une modification invalide l'accord précédent.
+
+Avant SMTP, une prise atomique en base compare l'état intégral précédent et verrouille l'envoi, y compris face à l'ancien module. Un seul essai SMTP est permis par réponse entrante. Timeout et résultat incertain restent verrouillés ; aucune reprise automatique. Une acceptation SMTP est affichée comme telle, jamais comme preuve de livraison. Le contenu exact et l'identifiant du message restent dans la tâche ; un événement est ajouté à la chronologie. Si le journal échoue, l'acceptation reste conservée et l'interface signale la réconciliation nécessaire.
+
+La migration protège les preuves entrantes et l'état d'envoi contre les modifications directes via la Data API, tout en laissant modifier le titre, priorité et échéance de la tâche. Le service de messagerie garde ses droits existants. Les secrets restent serveur et ne sont pas journalisés.
+
+Limites de cette version : réponses aux messages déjà importés par Atlas ; un seul destinataire vérifié ; pas de pièce jointe, CC/BCC ou composition d'un nouveau fil. La copie envoyée est conservée dans Atlas (pas d'ajout automatique au dossier Envoyés de Roundcube). La livraison n'est pas suivie par Brevo pour ces réponses SMTP.
+
+Déploiement : tests unitaires, typage, lint, compilation, CI Supabase/RLS, puis migration additive et déploiement du module. Définir l'URL immuable du module dans l'interface ; ne changer ni les cron ni leurs URL. Contrôler le chargement et l'aperçu sans envoyer à un prospect. Repli : retirer `ATLAS_REPLY_SERVICE_URL` désactive l'envoi de l'interface sans toucher aux campagnes ni aux états conservés.
