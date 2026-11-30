@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { REPLY_MAX_LENGTH, REPLY_STATUS_LABELS } from "@/features/mailbox/direct-reply";
+import { directReplyPreviewFragment, REPLY_MAX_LENGTH, REPLY_STATUS_LABELS } from "@/features/mailbox/direct-reply";
 import { formatAtlasDate } from "@/lib/date-time";
 type Detail = { to: string; subject: string; sender: string; body: string; revision: number; status: string; blocked: boolean; sentAt: string | null; provider: string; verifyCampaign: boolean; campaignName: string | null };
 type Preview = { html: string; to: string; subject: string; sender: string; hash: string };
@@ -82,7 +82,7 @@ export function DirectReply({ taskId }: { taskId: string }) {
         {preview && <div className="stack">
           <h3>Aperçu du mail</h3>
           <p>À : {preview.to}<br />Objet : {preview.subject}</p>
-          <iframe title="Aperçu de la réponse avec signature" srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" style={{ width: "100%", minHeight: 550, border: "1px solid #ddd", background: "white" }} />
+          <div aria-label="Aperçu de la réponse avec signature" style={{ maxHeight: 650, overflow: "auto", border: "1px solid #ddd" }} dangerouslySetInnerHTML={{ __html: directReplyPreviewFragment(preview.html) }} />
           <label><input type="checkbox" checked={approved} disabled={locked} onChange={event => setApproved(event.target.checked)} /> J’ai relu ce mail et je confirme son envoi à {preview.to}.</label>
           <button className="button" disabled={locked || !approved || detail.blocked} onClick={() => void act("send")}>{busy ? "Envoi en cours…" : "Envoyer cette réponse"}</button>
         </div>}

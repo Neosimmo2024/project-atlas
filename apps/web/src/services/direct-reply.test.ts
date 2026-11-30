@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/service-role", () => ({ createSupabaseServiceRoleClient: () => ({ from: mocks.from }) }));
 vi.mock("@/services/direct-reply-smtp", () => ({ prepareReplyTransport: mocks.prepare }));
 import { actOnDirectReply, getDirectReply } from "./direct-reply";
-import { buildDirectReply, canReply, initialReplyDraft, REPLY_TENANT_ID, replySubject } from "@/features/mailbox/direct-reply";
+import { directReplyPreviewFragment, buildDirectReply, canReply, initialReplyDraft, REPLY_TENANT_ID, replySubject } from "@/features/mailbox/direct-reply";
 import type { TenantContext } from "@/types/domain";
 const ctx = { role: "owner", tenantId: REPLY_TENANT_ID, userId: "user" } as TenantContext;
 const taskId = "10000000-0000-4000-8000-000000000001";
@@ -134,6 +134,9 @@ describe("direct reply safety and user flow", () => {
   it("escapes untrusted content, preserves threading subject and uses the full signature once", () => {
     const content = buildDirectReply("<img src=x onerror=alert(1)>", "<script>no</script>");
     expect(content.html).not.toContain("<script>"); expect(content.html).toContain("&lt;img");
+    const previewHtml = directReplyPreviewFragment(content.html);
+    expect(previewHtml).not.toContain("<script>"); expect(previewHtml).not.toContain("<a ");
+    expect(previewHtml).toContain("data:image/png;base64,");
     expect(content.html).toContain("linkedin.com/in/renatoponzio"); expect(content.html).toContain("Logo NEOS");
     expect(replySubject("Re: RE: Test\r\nBcc:evil")).toBe("Re: Test  Bcc:evil");
     expect(initialReplyDraft({ suggested_reply: "Bonjour\nRenato Ponzio\nPrésident NEOS IMMO", reply_revision: 0 })).toBe("Bonjour");

@@ -1,4 +1,5 @@
-import { PERMANENT_RECRUITMENT_SIGNATURE_HTML } from "@/features/recruitment-email-template/model";
+import { PREVIEW_EMAIL_LOGO_DATA_URI } from "@/features/recruitment-email-template/preview-logo";
+import { NEOS_LOGO_URL, PERMANENT_RECRUITMENT_SIGNATURE_HTML } from "@/features/recruitment-email-template/model";
 
 export const REPLY_TENANT_ID = "8e27b0ff-3f1a-41fa-8390-628c718723a2";
 export const REPLY_SENDER = "renato.ponzio@neos-immo.com";
@@ -32,3 +33,13 @@ export const REPLY_STATUS_LABELS: Record<string, string> = {
   draft: "Brouillon", sending: "Envoi en cours ou à vérifier", sent: "Accepté par le serveur d’envoi",
   rejected: "Envoi refusé", unknown: "Résultat incertain — vérification nécessaire"
 };
+
+/** Only accepts HTML emitted by buildDirectReply (all message text is escaped).
+ * No iframe or new CSP source is needed; preview links cannot navigate away. */
+export function directReplyPreviewFragment(html: string) {
+  return html.replace(/<!doctype html>/i, "").replace(/<html[^>]*>|<\/html>/gi, "")
+    .replace(/<head>[\s\S]*?<\/head>/i, "")
+    .replace(/<body[^>]*>/i, '<div style="font-family:Arial,sans-serif;color:#243332;padding:16px;background:white">')
+    .replace(/<\/body>/i, "</div>").replace(/<a\b[^>]*>/gi, "<span>").replace(/<\/a>/gi, "</span>")
+    .replaceAll(NEOS_LOGO_URL, PREVIEW_EMAIL_LOGO_DATA_URI);
+}
